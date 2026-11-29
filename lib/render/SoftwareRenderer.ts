@@ -593,14 +593,15 @@ export class SoftwareRenderer {
             continue
           const depth = this.depth
           if (z01 >= depth[di]!) continue
-          depth[di] = z01
 
           if (visibility?.depthOnly) {
+            depth[di] = z01
             visibility.winners[di] = visibility.triangleOffset + i / 3
             continue
           }
 
           if (flatColor) {
+            depth[di] = z01
             this.setPixel(
               x,
               y,
