@@ -189,6 +189,22 @@ function readAccessorAsFloat32(
   return out
 }
 
+function readVertexColorsAsRGB(
+  ctx: ReadAccessorContext,
+  accessorIndex: number,
+): Float32Array {
+  const values = readAccessorAsFloat32(ctx, accessorIndex)
+  if (ctx.gltf.accessors[accessorIndex].type !== "VEC4") return values
+  // COLOR_0 may be RGB or RGBA, but draw call colors are packed RGB.
+  const rgb = new Float32Array((values.length / 4) * 3)
+  for (let i = 0, j = 0; i < values.length; i += 4, j += 3) {
+    rgb[j] = values[i]!
+    rgb[j + 1] = values[i + 1]!
+    rgb[j + 2] = values[i + 2]!
+  }
+  return rgb
+}
+
 function readIndices(
   ctx: ReadAccessorContext,
   accessorIndex: number,
@@ -357,7 +373,7 @@ export function createSceneFromGLTF(
 
           const colorAcc = primitive.attributes?.COLOR_0
           const colors =
-            colorAcc != null ? readAccessorAsFloat32(ctx, colorAcc) : null
+            colorAcc != null ? readVertexColorsAsRGB(ctx, colorAcc) : null
 
           const material = getMaterial(
             gltf,
