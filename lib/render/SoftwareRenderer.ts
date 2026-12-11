@@ -524,6 +524,9 @@ export class SoftwareRenderer {
       const area = edge(v0, v1, v2)
       if (area === 0) continue
       if (cullBackFaces && area < 0) continue
+      // Back faces that survive culling wind the other way on screen, so flip
+      // the edge tests to keep their inside test positive.
+      const facing = area > 0 ? 1 : -1
 
       const minX = Math.max(0, Math.floor(Math.min(v0[0], v1[0], v2[0])))
       const maxX = Math.min(
@@ -571,12 +574,12 @@ export class SoftwareRenderer {
       for (let y = minY; y <= maxY; y++) {
         for (let x = minX; x <= maxX; x++) {
           const p: [number, number] = [x + 0.5, y + 0.5]
-          const w0 = edge(v1, v2, p)
-          const w1 = edge(v2, v0, p)
-          const w2 = edge(v0, v1, p)
+          const w0 = edge(v1, v2, p) * facing
+          const w1 = edge(v2, v0, p) * facing
+          const w2 = edge(v0, v1, p) * facing
           if (w0 < 0 || w1 < 0 || w2 < 0) continue
 
-          const invArea = 1 / area
+          const invArea = 1 / (area * facing)
           const l0 = w0 * invArea
           const l1 = w1 * invArea
           const l2 = w2 * invArea
