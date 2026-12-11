@@ -33,18 +33,21 @@ export function downsampleBitmap(
       for (let sy = srcY0; sy < srcY1; sy++) {
         for (let sx = srcX0; sx < srcX1; sx++) {
           const srcIdx = (sy * source.width + sx) * 4
-          r += source.data[srcIdx + 0]!
-          g += source.data[srcIdx + 1]!
-          b += source.data[srcIdx + 2]!
-          a += source.data[srcIdx + 3]!
+          // Weight color by alpha so transparent (black) background samples
+          // do not darken partially covered edge pixels.
+          const sampleAlpha = source.data[srcIdx + 3]!
+          r += source.data[srcIdx + 0]! * sampleAlpha
+          g += source.data[srcIdx + 1]! * sampleAlpha
+          b += source.data[srcIdx + 2]! * sampleAlpha
+          a += sampleAlpha
           count++
         }
       }
 
       const dstIdx = (y * targetWidth + x) * 4
-      target.data[dstIdx + 0] = Math.round(r / count)
-      target.data[dstIdx + 1] = Math.round(g / count)
-      target.data[dstIdx + 2] = Math.round(b / count)
+      target.data[dstIdx + 0] = a === 0 ? 0 : Math.round(r / a)
+      target.data[dstIdx + 1] = a === 0 ? 0 : Math.round(g / a)
+      target.data[dstIdx + 2] = a === 0 ? 0 : Math.round(b / a)
       target.data[dstIdx + 3] = Math.round(a / count)
     }
   }
