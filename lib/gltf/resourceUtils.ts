@@ -1,4 +1,4 @@
-import { decode } from "fast-png"
+import { convertIndexedToRgb, decode } from "fast-png"
 import type { BitmapLike } from "../image/createUint8Bitmap"
 import { base64ToUint8Array } from "../utils/bytes"
 
@@ -39,11 +39,40 @@ export function detectMimeTypeFromBuffer(
 
 async function decodeImageViaFastPng(buf: Uint8Array): Promise<BitmapLike> {
   const decoded = decode(buf)
-  return {
-    width: decoded.width,
-    height: decoded.height,
-    data: new Uint8ClampedArray(decoded.data),
+  // BitmapLike consumers index pixels with an RGBA stride, but PNGs can be
+  // grayscale, grayscale+alpha, RGB, or indexed. Normalize to RGBA so
+  // non-RGBA textures don't render with scrambled channels.
+  const source = decoded.palette
+    ? { ...decoded, data: convertIndexedToRgb(decoded), channels: 3 }
+    : decoded
+  const { width, height, channels, depth } = source
+  const data = new Uint8ClampedArray(width * height * 4)
+  const maxValue = depth === 16 ? 65535 : 255
+  for (let i = 0; i < width * height; i++) {
+    const src = i * channels
+    const dst = i * 4
+    const sample = (offset: number) =>
+      Math.round(((source.data[src + offset] ?? 0) / maxValue) * 255)
+    if (channels === 1) {
+      const gray = sample(0)
+      data[dst] = gray
+      data[dst + 1] = gray
+      data[dst + 2] = gray
+      data[dst + 3] = 255
+    } else if (channels === 2) {
+      const gray = sample(0)
+      data[dst] = gray
+      data[dst + 1] = gray
+      data[dst + 2] = gray
+      data[dst + 3] = sample(1)
+    } else {
+      data[dst] = sample(0)
+      data[dst + 1] = sample(1)
+      data[dst + 2] = sample(2)
+      data[dst + 3] = channels >= 4 ? sample(3) : 255
+    }
   }
+  return { width, height, data }
 }
 
 async function decodeImageViaPureImage(
