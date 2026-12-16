@@ -107,6 +107,17 @@ function getBufferViewSlice(
   }
 }
 
+function packVec3(colors: Float32Array): Float32Array {
+  const count = colors.length / 4
+  const out = new Float32Array(count * 3)
+  for (let i = 0; i < count; i++) {
+    out[i * 3] = colors[i * 4]!
+    out[i * 3 + 1] = colors[i * 4 + 1]!
+    out[i * 3 + 2] = colors[i * 4 + 2]!
+  }
+  return out
+}
+
 function readAccessorAsFloat32(
   ctx: ReadAccessorContext,
   accessorIndex: number,
@@ -358,6 +369,11 @@ export function createSceneFromGLTF(
           const colorAcc = primitive.attributes?.COLOR_0
           const colors =
             colorAcc != null ? readAccessorAsFloat32(ctx, colorAcc) : null
+          const packedColors =
+            colors != null &&
+            gltf.accessors?.[colorAcc as number]?.type === "VEC4"
+              ? packVec3(colors)
+              : colors
 
           const material = getMaterial(
             gltf,
@@ -373,7 +389,7 @@ export function createSceneFromGLTF(
             indices,
             model: world,
             material,
-            colors,
+            colors: packedColors,
             showHiddenEdges:
               readShowHiddenEdges(primitive.extras) ??
               readShowHiddenEdges(node.extras) ??
