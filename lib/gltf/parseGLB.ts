@@ -9,12 +9,18 @@ export interface ParsedGLB {
 }
 
 export function parseGLB(arrayBuffer: ArrayBuffer): ParsedGLB {
+  if (arrayBuffer.byteLength < 12) {
+    throw new Error("Truncated GLB header.")
+  }
   const view = new DataView(arrayBuffer)
   const magic = view.getUint32(0, true)
   if (magic !== MAGIC) throw new Error("Invalid GLB header magic.")
   const version = view.getUint32(4, true)
   if (version !== 2) throw new Error(`Unsupported GLB version ${version}.`)
   const length = view.getUint32(8, true)
+  if (length < 12 || length > arrayBuffer.byteLength) {
+    throw new Error("Truncated GLB file.")
+  }
   const decoder = new TextDecoder()
 
   let json: any = null
@@ -23,11 +29,11 @@ export function parseGLB(arrayBuffer: ArrayBuffer): ParsedGLB {
   let offset = 12
 
   while (offset < length) {
-    if (offset + 8 > length) throw new Error("Truncated GLB chunk header.")
+    if (length - offset < 8) throw new Error("Truncated GLB chunk header.")
     const chunkLength = view.getUint32(offset, true)
     const chunkType = view.getUint32(offset + 4, true)
     offset += 8
-    if (offset + chunkLength > length)
+    if (chunkLength > length - offset)
       throw new Error("Truncated GLB chunk data.")
 
     const chunkData = new Uint8Array(arrayBuffer, offset, chunkLength)

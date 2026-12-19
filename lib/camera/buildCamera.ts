@@ -37,13 +37,13 @@ function buildCameraWorldMatrix(
 ): mat4 | null {
   const normalizedForward = vec3.normalize(vec3.create(), forward)
   const right = vec3.cross(vec3.create(), normalizedForward, up)
-  if (vec3.squaredLength(right) === 0) {
+  if (vec3.squaredLength(right) <= 1e-12) {
     return null
   }
   vec3.normalize(right, right)
 
   const correctedUp = vec3.cross(vec3.create(), right, normalizedForward)
-  if (vec3.squaredLength(correctedUp) === 0) {
+  if (vec3.squaredLength(correctedUp) <= 1e-12) {
     return null
   }
   vec3.normalize(correctedUp, correctedUp)
@@ -66,6 +66,15 @@ function buildCameraWorldMatrix(
     eye[2],
     1,
   )
+}
+
+function getFallbackUpForForward(forward: vec3): vec3 {
+  const normalizedForward = vec3.normalize(vec3.create(), forward)
+  const yUp = vec3.fromValues(0, 1, 0)
+  if (Math.abs(vec3.dot(normalizedForward, yUp)) < 0.999) {
+    return yUp
+  }
+  return vec3.fromValues(0, 0, -1)
 }
 
 function getDefaultForwardForUp(up: vec3): vec3 {
@@ -111,7 +120,9 @@ function buildViewFromLookAt(eye: vec3, center: vec3, up: vec3): mat4 {
     return mat4.create()
   }
 
-  const cameraWorld = buildCameraWorldMatrix(eye, forward, up)
+  const cameraWorld =
+    buildCameraWorldMatrix(eye, forward, up) ??
+    buildCameraWorldMatrix(eye, forward, getFallbackUpForForward(forward))
   if (!cameraWorld) {
     return mat4.create()
   }

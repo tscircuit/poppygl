@@ -25,7 +25,12 @@ function isFetchableURLInNode(source: string): boolean {
 
 function parseGLTFJSON(source: string): any | null {
   try {
-    return JSON.parse(source)
+    const parsed = JSON.parse(source)
+    return parsed !== null &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed)
+      ? parsed
+      : null
   } catch (error) {
     if (error instanceof SyntaxError) return null
     throw error
@@ -50,6 +55,11 @@ export async function resolveGLTFInput(
 
   if (isFetchableURLInNode(source)) {
     return loadGLTFWithResourcesFromURL(source, options)
+  }
+
+  if (source.startsWith("file:")) {
+    const { fileURLToPath } = await import("node:url")
+    return loadGLTFWithResourcesFromPath(fileURLToPath(source))
   }
 
   return loadGLTFWithResourcesFromPath(source)

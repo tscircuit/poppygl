@@ -49,7 +49,15 @@ export function clipMeshToNearPlane(mesh: DrawCall, mvp: mat4): DrawCall {
       }
     }
     interpolate(positions, 3)
-    interpolate(normals, 3)
+    if (normals) {
+      const nx = normals[a * 3]! + t * (normals[b * 3]! - normals[a * 3]!)
+      const ny =
+        normals[a * 3 + 1]! + t * (normals[b * 3 + 1]! - normals[a * 3 + 1]!)
+      const nz =
+        normals[a * 3 + 2]! + t * (normals[b * 3 + 2]! - normals[a * 3 + 2]!)
+      const invLen = 1 / (Math.hypot(nx, ny, nz) || 1)
+      normals.push(nx * invLen, ny * invLen, nz * invLen)
+    }
     interpolate(uvs, 2)
     interpolate(colors, 3)
     intersections.set(key, index)
@@ -64,13 +72,21 @@ export function clipMeshToNearPlane(mesh: DrawCall, mvp: mat4): DrawCall {
     ]
     if (triangle.some((vertex) => !Number.isFinite(distances[vertex]))) continue
     const polygon: number[] = []
+    const pushVertex = (vertex: number) => {
+      if (polygon[polygon.length - 1] !== vertex) {
+        polygon.push(vertex)
+      }
+    }
     for (let j = 0; j < 3; j++) {
       const a = triangle[j]!
       const b = triangle[(j + 1) % 3]!
       const aInside = distances[a]! >= 0
       const bInside = distances[b]! >= 0
-      if (aInside) polygon.push(a)
-      if (aInside !== bInside) polygon.push(intersect(a, b))
+      if (aInside) pushVertex(a)
+      if (aInside !== bInside) pushVertex(intersect(a, b))
+    }
+    if (polygon.length > 1 && polygon[polygon.length - 1] === polygon[0]) {
+      polygon.pop()
     }
     // A clipped triangle is empty, a triangle, or a convex quad. Preserve winding.
     for (let j = 1; j + 1 < polygon.length; j++) {
