@@ -50,6 +50,16 @@ export function rasterizeWideLine(
   dashLength: number,
   fragment: (x: number, y: number, z: number, coverage: number) => void,
 ) {
+  if (
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    !Number.isFinite(strokeWidth) ||
+    strokeWidth < 0
+  ) {
+    return
+  }
   const radius = strokeWidth / 2
   const padding = radius + 0.5
   const clipped = clipLine(
@@ -77,7 +87,9 @@ export function rasterizeWideLine(
   const length = Math.sqrt(lengthSquared)
   // Preserve dash phase when side clipping moves a positive-W endpoint.
   const original = start[3] > 0 ? project(start) : a
-  const phase = Math.hypot(x0 - original[0]!, y0 - original[1]!)
+  const rawPhase = Math.hypot(x0 - original[0]!, y0 - original[1]!)
+  const phase = Number.isFinite(rawPhase) ? rawPhase : 0
+  const useDashing = dashed && Number.isFinite(dashLength) && dashLength > 0
   const drawPixel = (x: number, y: number) => {
     const t =
       lengthSquared === 0
@@ -86,7 +98,7 @@ export function rasterizeWideLine(
             0,
             Math.min(1, ((x - x0) * dx + (y - y0) * dy) / lengthSquared),
           )
-    if (dashed && Math.floor((phase + t * length) / dashLength) % 2 === 1)
+    if (useDashing && Math.floor((phase + t * length) / dashLength) % 2 === 1)
       return
     const distance = Math.hypot(x - (x0 + t * dx), y - (y0 + t * dy))
     const coverage = Math.min(1, padding - distance)

@@ -33,8 +33,16 @@ export function concatUint8Arrays(chunks: readonly Uint8Array[]): Uint8Array {
 }
 
 export function base64ToUint8Array(base64: string): Uint8Array {
+  const normalized = base64
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+  const remainder = normalized.length % 4
+  const padded =
+    remainder === 0 ? normalized : normalized + "=".repeat(4 - remainder)
+
   if (typeof globalThis.atob === "function") {
-    const binary = globalThis.atob(base64)
+    const binary = globalThis.atob(padded)
     const bytes = new Uint8Array(binary.length)
     for (let i = 0; i < binary.length; i++) {
       bytes[i] = binary.charCodeAt(i)
@@ -42,7 +50,7 @@ export function base64ToUint8Array(base64: string): Uint8Array {
     return bytes
   }
 
-  return new Uint8Array(getNodeBuffer().from(base64, "base64"))
+  return new Uint8Array(getNodeBuffer().from(padded, "base64"))
 }
 
 export function uint8ArrayToNodeBuffer(bytes: Uint8Array): Buffer {

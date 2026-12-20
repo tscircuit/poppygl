@@ -12,10 +12,11 @@ export function computeSmoothNormals(
       return arr
     })()
 
-  for (let i = 0; i < indexArray.length; i += 3) {
+  for (let i = 0; i + 2 < indexArray.length; i += 3) {
     const i0 = indexArray[i + 0]!
     const i1 = indexArray[i + 1]!
     const i2 = indexArray[i + 2]!
+    if (i0 >= vertexCount || i1 >= vertexCount || i2 >= vertexCount) continue
     const p0: [number, number, number] = [
       positions[i0 * 3 + 0]!,
       positions[i0 * 3 + 1]!,
@@ -44,6 +45,9 @@ export function computeSmoothNormals(
     const nx = v10[1] * v20[2] - v10[2] * v20[1]
     const ny = v10[2] * v20[0] - v10[0] * v20[2]
     const nz = v10[0] * v20[1] - v10[1] * v20[0]
+    if (!Number.isFinite(nx) || !Number.isFinite(ny) || !Number.isFinite(nz)) {
+      continue
+    }
     const base0 = i0 * 3
     const base1 = i1 * 3
     const base2 = i2 * 3
@@ -62,10 +66,17 @@ export function computeSmoothNormals(
     const nx = normals[i * 3 + 0]!
     const ny = normals[i * 3 + 1]!
     const nz = normals[i * 3 + 2]!
-    const invLength = 1 / (Math.hypot(nx, ny, nz) || 1)
-    normals[i * 3 + 0] = nx * invLength
-    normals[i * 3 + 1] = ny * invLength
-    normals[i * 3 + 2] = nz * invLength
+    const length = Math.hypot(nx, ny, nz)
+    if (length > 0 && Number.isFinite(length)) {
+      const invLength = 1 / length
+      normals[i * 3 + 0] = nx * invLength
+      normals[i * 3 + 1] = ny * invLength
+      normals[i * 3 + 2] = nz * invLength
+    } else {
+      normals[i * 3 + 0] = 0
+      normals[i * 3 + 1] = 0
+      normals[i * 3 + 2] = 0
+    }
   }
 
   return normals
